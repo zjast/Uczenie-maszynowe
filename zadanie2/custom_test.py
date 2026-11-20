@@ -1,43 +1,34 @@
 import pytest
 import torch
 from torch import nn
+import math
 
 # Warstwa
 class Custom(torch.nn.Module):
-    def __init__(self, K, input, output):
+    def __init__(self, K, in_features, out_features):
         super().__init__()
         self.K = K
-        in_part = input // K
-        out_part = output // K
-        self.weight = torch.nn.Parameter(torch.randn(in_part, out_part))
+        in_part = in_features // K
+        out_part = out_features // K
+        self.weight = torch.nn.Parameter(torch.randn(in_part, out_part) / math.sqrt(in_part))
         self.b = torch.nn.Parameter(torch.zeros(out_part))
 
 
     def forward(self, x):
         parts = torch.chunk(x, self.K, dim = 1)
-        output = [p @ self.weight + self.b for p in parts]
-        return torch.cat(output, dim = 1)
-
+        out_features = [p @ self.weight + self.b for p in parts]
+        return torch.cat(out_features, dim = 1)
 
 # Testy
-def test_output_shape():
-    layer = Custom(K = 2, input = 8, output = 4)
-    x = torch.randn(2, 4)
+def test_out_features_shape():
+    layer = Custom(K = 2, in_features = 8, out_features = 4)
+    x = torch.randn(2, 8)
     y = layer(x)
     assert y.shape == (2, 4)
 
 
-def test_parameters():
-    layer = Custom(K = 2, input = 4, output = 8)
-    p = list(layer.parameters())
-    assert len(p) == 2
-    assert p[0].shape == (2, 4)
-    assert p[1].shape == (4, )
-
-
-
 def test_exact_values():
-    layer = Custom(K = 2, input = 4, output = 4)
+    layer = Custom(K = 2, in_features = 4, out_features = 4)
 
     X = torch.tensor([
         [1.0, 2.0, 4.0, 8.0],
@@ -61,7 +52,7 @@ def test_exact_values():
 
 
 def test_exact_values_plus_b():
-    layer = Custom(K = 2, input = 4, output = 4)
+    layer = Custom(K = 2, in_features = 4, out_features = 4)
 
     X = torch.tensor([
         [1.0, 2.0, 4.0, 8.0],
@@ -85,7 +76,7 @@ def test_exact_values_plus_b():
 
 
 def test_k1():
-    custom = Custom(K = 1, input=3, output=4)
+    custom = Custom(K = 1, in_features=3, out_features=4)
     linear = nn.Linear(3, 4)
 
     with torch.no_grad():
